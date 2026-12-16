@@ -14,6 +14,10 @@
   page is never shown. Otherwise "Otwórz stół" opens the app at the table through Chrome's intent link, and falls back to
   Play with the code in the install referrer, which the app reads after the install. No cookies, no scripts from
   anywhere else, nothing sent anywhere: the code stays in the address.
+  IOS_INVITE_SCHEME_v1 (tysiac-ios 1.1): on an iPhone or iPad, "Otwórz stół" opens the iPhone app at the table through its
+  own address (com.boonwiz.tysiac://stol?k=…), and the second button is the App Store's. An iPhone has no install referrer,
+  so after an install the player comes back here or types the code. Phones and tablets on Android are unchanged; anything
+  else (a computer) is offered both stores.
 -->
 <style>
   :root { --felt: #0E4A38; --edge: #062A1F; --gold: #E6B44C; --cream: #F7F2E6; --muted: #B9D3C6; }
@@ -44,13 +48,17 @@
     <p class="code" id="code"></p>
     <a class="button primary" id="open" href="#">Otwórz stół</a>
     <a class="button secondary" id="play" href="#">Pobierz z Google Play</a>
-    <p class="how">Masz już aplikację, a stół się nie otwiera? Otwórz Tysiąca, wybierz <b>Graj ze znajomymi</b> i wpisz kod.
+    <a class="button secondary" id="store" href="https://apps.apple.com/app/id6837777937" hidden>Pobierz z App Store</a>
+    <p class="how bad" id="late" hidden>Nie otworzyło się? Pobierz albo zaktualizuj Tysiąca w App Store i naciśnij
+      <b>Otwórz stół</b> jeszcze raz.</p>
+    <p class="how" id="how">Masz już aplikację, a stół się nie otwiera? Otwórz Tysiąca, wybierz <b>Graj ze znajomymi</b> i wpisz kod.
       Puste miejsca przy stole zajmie komputer.</p>
-    <p class="en">An invitation to a game of Tysiąc. Open the table in the app, or get it from Google Play — the code is above.</p>
+    <p class="en" id="en">An invitation to a game of Tysiąc. Open the table in the app, or get it from Google Play — the code is above.</p>
   </div>
   <div id="none" hidden>
     <p class="bad">Ten link nie ma kodu stołu. Poproś o nowe zaproszenie.</p>
     <a class="button secondary" href="https://play.google.com/store/apps/details?id=com.boonwiz.tysiac">Tysiąc w Google Play</a>
+    <a class="button secondary" href="https://apps.apple.com/app/id6837777937">Tysiąc w App Store</a>
   </div>
 </main>
 <script>
@@ -61,10 +69,39 @@
       encodeURIComponent("utm_source=invite&utm_medium=table&utm_content=" + k);
     var intent = "intent://jacoblikestosleep.github.io/tysiac/stol.html?k=" + k +
       "#Intent;scheme=https;package=com.boonwiz.tysiac;S.browser_fallback_url=" + encodeURIComponent(play) + ";end";
-    var android = /Android/i.test(navigator.userAgent);
+    var ua = navigator.userAgent;
+    var android = /Android/i.test(ua);
+    // An iPhone or an iPad (iPadOS says it is a Mac, with touch).
+    var apple = !android && (/iPhone|iPad|iPod/i.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1));
+    var open = document.getElementById("open"), playBtn = document.getElementById("play"), store = document.getElementById("store");
     document.getElementById("code").textContent = k.slice(0, 3) + " " + k.slice(3);
-    document.getElementById("open").href = android ? intent : play;
-    document.getElementById("play").href = play;
+    playBtn.href = play;
+    if (android) {
+      open.href = intent;
+    } else if (apple) {
+      open.href = "com.boonwiz.tysiac://stol?k=" + k;
+      playBtn.hidden = true;
+      store.hidden = false;
+      // The app takes the table and this page goes to the back. Still in front after a moment: no app, or one too old to know
+      // its address (1.0), so the App Store is the way. A question, because Safari may still be asking whether to open it.
+      var timer = 0;
+      open.addEventListener("click", function () {
+        clearTimeout(timer);
+        timer = setTimeout(function () { if (!document.hidden) document.getElementById("late").hidden = false; }, 2500);
+      });
+      document.addEventListener("visibilitychange", function () { if (document.hidden) clearTimeout(timer); });
+      document.getElementById("how").innerHTML = "Nie masz jeszcze aplikacji? Pobierz ją z App Store, potem wróć tutaj i naciśnij " +
+        "<b>Otwórz stół</b> albo w aplikacji wybierz <b>Graj ze znajomymi</b> i wpisz kod. Puste miejsca przy stole zajmie komputer.";
+      document.getElementById("en").textContent = "An invitation to a game of Tysiąc. Open the table in the app, or get it from the " +
+        "App Store and come back here — the code is above.";
+    } else {
+      // A computer: no app to open here; both stores, and the code to type on the phone.
+      open.hidden = true;
+      store.hidden = false;
+      document.getElementById("how").innerHTML = "Zagraj na telefonie: pobierz Tysiąca, wybierz <b>Graj ze znajomymi</b> i wpisz kod. " +
+        "Puste miejsca przy stole zajmie komputer.";
+      document.getElementById("en").textContent = "An invitation to a game of Tysiąc. Get it on your phone and join with the code above.";
+    }
     document.getElementById("ok").hidden = false;
   })();
 </script>
